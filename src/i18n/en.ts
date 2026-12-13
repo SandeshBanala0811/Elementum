@@ -7,6 +7,7 @@ export const en: TranslationBundle = {
   tagline: 'Every atom has a story.',
   skipIntro: 'Skip',
   tryGold: 'Try Gold',
+  periodicTableLoaded: 'Periodic table loaded',
   searchPlaceholder: 'Search elements, symbols, numbers, or properties…',
   notMeasured: 'Not measured',
   modes: {

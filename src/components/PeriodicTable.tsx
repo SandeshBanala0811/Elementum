@@ -16,12 +16,14 @@ import { ElementTile } from './ElementTile';
 import { MobileMinimap } from './MobileMinimap';
 
 interface PeriodicTableProps {
-  materializedUpTo: number;
+  materializedCount: number;
+  noblePulseZ: number | null;
   quizOverrideSelect?: (el: ElementData) => void;
 }
 
 export function PeriodicTable({
-  materializedUpTo,
+  materializedCount,
+  noblePulseZ,
   quizOverrideSelect,
 }: PeriodicTableProps) {
   const mode = useElementumStore((s) => s.mode);
@@ -51,6 +53,8 @@ export function PeriodicTable({
   const reducedMotion = useReducedMotion();
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const tileGridRef = useRef<HTMLDivElement>(null);
+  const cursorHighlightRef = useRef<HTMLDivElement>(null);
   const [mobileScale, setMobileScale] = useState(1);
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartScaleRef = useRef<number>(1);
@@ -63,7 +67,7 @@ export function PeriodicTable({
 
   const activeCategory = lockedCategory ?? hoveredCategory;
   const isSettled = introStage === 'settled';
-  const introActive = introStage !== 'settled';
+  const showChrome = introStage === 'sweep' || isSettled;
 
   const hoveredElement =
     hoveredElementNumber !== null ? ELEMENT_BY_NUMBER[hoveredElementNumber] : null;
@@ -72,6 +76,39 @@ export function PeriodicTable({
     () => TREND_METRICS.find((m) => m.id === trendProperty) ?? TREND_METRICS[0],
     [trendProperty]
   );
+
+  // Desktop cursor soft radial highlight across tiles (pointer: fine only)
+  useEffect(() => {
+    if (!isSettled || reducedMotion) return;
+    if (
+      typeof window === 'undefined' ||
+      !window.matchMedia?.('(pointer: fine)').matches
+    ) {
+      return;
+    }
+    const grid = tileGridRef.current;
+    const highlight = cursorHighlightRef.current;
+    if (!grid || !highlight) return;
+
+    const onMove = (e: PointerEvent) => {
+      const rect = grid.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      highlight.style.setProperty('--mx', `${x.toFixed(1)}px`);
+      highlight.style.setProperty('--my', `${y.toFixed(1)}px`);
+      highlight.style.opacity = '1';
+    };
+    const onLeave = () => {
+      highlight.style.opacity = '0';
+    };
+
+    grid.addEventListener('pointermove', onMove, { passive: true });
+    grid.addEventListener('pointerleave', onLeave, { passive: true });
+    return () => {
+      grid.removeEventListener('pointermove', onMove);
+      grid.removeEventListener('pointerleave', onLeave);
+    };
+  }, [isSettled, reducedMotion]);
 
   const handleTileSelect = useCallback(
     (atomicNumber: number) => {
@@ -198,14 +235,22 @@ export function PeriodicTable({
 
   return (
     <section
-      className="relative z-10 max-w-[1440px] mx-auto px-3 sm:px-5 pb-24 lg:pb-4"
+      className={`relative z-10 max-w-[1440px] mx-auto px-3 sm:px-5 pb-24 lg:pb-4 ${
+        isSettled ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}
       aria-label="Periodic table of elements"
     >
       {/* Category Legend */}
-      <CategoryLegend
-        lockedCategory={lockedCategory}
-        onToggleLock={setLockedCategory}
-      />
+      <div
+        className={`transition-opacity duration-500 ${
+          showChrome ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <CategoryLegend
+          lockedCategory={lockedCategory}
+          onToggleLock={setLockedCategory}
+        />
+      </div>
 
       {/* Pannable / Pinch-zoomable Table Container on Mobile, full fit on Desktop */}
       <div
@@ -296,13 +341,27 @@ export function PeriodicTable({
 
             {/* Authentic 18-column Periodic Grid */}
             <div
+              ref={tileGridRef}
               className="flex-1 grid gap-1 sm:gap-1.5 relative"
               style={{
                 gridTemplateColumns: 'repeat(18, minmax(0, 1fr))',
                 gridTemplateRows:
                   'repeat(7, auto) 14px repeat(2, auto)',
               }}
+              data-testid="periodic-grid"
             >
+              {/* Soft radial cursor highlight across tiles (desktop pointer:fine only) */}
+              <div
+                ref={cursorHighlightRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
+                style={{
+                  opacity: 0,
+                  background:
+                    'radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(174, 203, 255, 0.11), transparent 72%)',
+                }}
+              />
+
               {/* Period 6 & 7 Bridge Markers (57–71 & 89–103) */}
               <button
                 type="button"
@@ -315,7 +374,9 @@ export function PeriodicTable({
                   )
                 }
                 aria-label={t.labels.lanthanides}
-                className="h-[54px] sm:h-[58px] xl:h-[62px] rounded-[6px] border border-dashed flex flex-col items-center justify-center text-center transition-colors cursor-pointer hover:bg-white/[0.04]"
+                className={`h-[54px] sm:h-[58px] xl:h-[62px] rounded-[6px] border border-dashed flex flex-col items-center justify-center text-center transition-opacity duration-500 cursor-pointer hover:bg-white/[0.04] ${
+                  showChrome ? 'opacity-100' : 'opacity-0'
+                }`}
                 data-bridge="lanthanides"
               >
                 <span
@@ -324,7 +385,7 @@ export function PeriodicTable({
                 >
                   57–71
                 </span>
-                <span className="text-[8px] text-slate-400 mt-0.5">La–Lu</span>
+                <span className="text-[8px] text-slate-300 mt-0.5">La–Lu</span>
               </button>
 
               <button
@@ -338,7 +399,9 @@ export function PeriodicTable({
                   )
                 }
                 aria-label={t.labels.actinides}
-                className="h-[54px] sm:h-[58px] xl:h-[62px] rounded-[6px] border border-dashed flex flex-col items-center justify-center text-center transition-colors cursor-pointer hover:bg-white/[0.04]"
+                className={`h-[54px] sm:h-[58px] xl:h-[62px] rounded-[6px] border border-dashed flex flex-col items-center justify-center text-center transition-opacity duration-500 cursor-pointer hover:bg-white/[0.04] ${
+                  showChrome ? 'opacity-100' : 'opacity-0'
+                }`}
                 data-bridge="actinides"
               >
                 <span
@@ -347,13 +410,15 @@ export function PeriodicTable({
                 >
                   89–103
                 </span>
-                <span className="text-[8px] text-slate-400 mt-0.5">Ac–Lr</span>
+                <span className="text-[8px] text-slate-300 mt-0.5">Ac–Lr</span>
               </button>
 
               {/* Visual hairline link connecting Group 3 gap down to f-block rows */}
               <div
                 style={{ gridColumn: 3, gridRow: '8 / 11' }}
-                className="pointer-events-none flex flex-col items-center justify-center relative"
+                className={`pointer-events-none flex flex-col items-center justify-center relative transition-opacity duration-500 ${
+                  showChrome ? 'opacity-100' : 'opacity-0'
+                }`}
                 aria-hidden="true"
               >
                 <div className="w-px h-full bg-gradient-to-b from-white/20 via-white/10 to-transparent" />
@@ -363,7 +428,6 @@ export function PeriodicTable({
 
               {/* All 118 Element Tiles */}
               {ELEMENTS.map((el) => {
-                const materialized = el.atomicNumber <= materializedUpTo;
                 const matchesCat =
                   activeCategory === null || el.category === activeCategory;
                 const dimmed = activeCategory !== null && !matchesCat;
@@ -434,8 +498,8 @@ export function PeriodicTable({
                     localizedName={t.elementNames[el.atomicNumber] ?? el.name}
                     dimmed={dimmed}
                     spotlighted={spotlighted}
-                    materialized={materialized}
-                    introActive={introActive}
+                    revealed={isSettled || el.atomicNumber <= materializedCount}
+                    noblePulsing={noblePulseZ === el.atomicNumber}
                     isSettled={isSettled}
                     showGoldHint={
                       el.atomicNumber === 79 &&
@@ -462,13 +526,15 @@ export function PeriodicTable({
       </div>
 
       {/* Mobile Minimap */}
-      <MobileMinimap
-        scrollRatioX={scrollState.rx}
-        scrollRatioY={scrollState.ry}
-        visibleFractionX={scrollState.vx}
-        visibleFractionY={scrollState.vy}
-        onJump={handleMinimapJump}
-      />
+      {isSettled && (
+        <MobileMinimap
+          scrollRatioX={scrollState.rx}
+          scrollRatioY={scrollState.ry}
+          visibleFractionX={scrollState.vx}
+          visibleFractionY={scrollState.vy}
+          onJump={handleMinimapJump}
+        />
+      )}
     </section>
   );
 }

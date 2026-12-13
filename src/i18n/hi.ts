@@ -6,6 +6,7 @@ export const hi: TranslationBundle = {
   tagline: 'हर परमाणु की एक कहानी है।',
   skipIntro: 'छोड़ें',
   tryGold: 'सोना देखें',
+  periodicTableLoaded: 'आवर्त सारणी लोड हो गई',
   searchPlaceholder: 'तत्व, प्रतीक, संख्या या गुण खोजें…',
   notMeasured: 'मापा नहीं गया',
   modes: {

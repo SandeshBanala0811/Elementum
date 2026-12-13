@@ -1,152 +1,199 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { detectSoftwareWebGL, isWebGLAvailable } from './webglGuard';
-import { useReducedMotion } from '../hooks/useReducedMotion';
-import { useAdaptiveQuality, useTabVisible } from '../hooks/usePerformanceHooks';
 import { useElementumStore } from '../store/useElementumStore';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useTabVisible } from '../hooks/usePerformanceHooks';
+import { detectSoftwareWebGL, isWebGLAvailable } from './webglGuard';
 
-const PARTICLE_COUNT = 180;
-const _dummy = new THREE.Object3D();
-
-function StarMotes({
-  pointerRef,
-  isSoftwareGl,
-  reducedMotion,
-  activeCount,
-  paused,
-}: {
-  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-  isSoftwareGl: boolean;
-  reducedMotion: boolean;
-  activeCount: number;
-  paused: boolean;
-}) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const elapsedRef = useRef(0);
-  const { invalidate } = useThree();
-
-  const seeds = useMemo(() => {
-    const arr: Array<{
-      x: number;
-      y: number;
-      z: number;
-      scale: number;
-      speed: number;
-      phase: number;
-    }> = [];
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const t = (i + 0.5) / PARTICLE_COUNT;
-      const angle = i * 2.3999632;
-      const r = 4 + Math.sqrt(t) * 16;
-      arr.push({
-        x: Math.cos(angle) * r * 1.45,
-        y: Math.sin(angle) * r * 0.85,
-        z: -4 - (i % 12) * 1.1,
-        scale: 0.02 + (i % 5) * 0.008,
-        speed: 0.15 + (i % 7) * 0.04,
-        phase: i * 0.7,
-      });
-    }
-    return arr;
-  }, []);
-
-  useEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    const color = new THREE.Color();
-    for (let i = 0; i < activeCount; i++) {
-      const s = seeds[i];
-      _dummy.position.set(s.x, s.y, s.z);
-      _dummy.scale.setScalar(s.scale);
-      _dummy.updateMatrix();
-      mesh.setMatrixAt(i, _dummy.matrix);
-      color.setHSL(0.58 + (i % 5) * 0.04, 0.25, 0.72);
-      mesh.setColorAt(i, color);
-    }
-    mesh.count = activeCount;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    invalidate();
-  }, [seeds, activeCount, invalidate]);
-
-  useFrame((_, delta) => {
-    const mesh = meshRef.current;
-    if (!mesh || reducedMotion || isSoftwareGl || paused) return;
-    elapsedRef.current += Math.min(delta, 0.05);
-    const t = elapsedRef.current;
-    const px = pointerRef.current.x * 0.8;
-    const py = pointerRef.current.y * 0.5;
-    for (let i = 0; i < activeCount; i++) {
-      const s = seeds[i];
-      const dx = Math.sin(t * s.speed + s.phase) * 0.18 + px * (1 + s.z * 0.04);
-      const dy = Math.cos(t * s.speed * 0.8 + s.phase) * 0.14 + py * (1 + s.z * 0.04);
-      _dummy.position.set(s.x + dx, s.y + dy, s.z);
-      _dummy.scale.setScalar(s.scale);
-      _dummy.updateMatrix();
-      mesh.setMatrixAt(i, _dummy.matrix);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  });
-
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, PARTICLE_COUNT]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 0]} />
-      <meshBasicMaterial transparent opacity={0.42} depthWrite={false} />
-    </instancedMesh>
-  );
-}
-
+/**
+ * Subtle deep-space particle observatory backdrop with soft volumetric glow,
+ * gentle lens vignette, and cursor-reactive parallax after intro settles.
+ */
 export default function CosmicBackgroundCanvas() {
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
-  const webglOk = useMemo(() => isWebGLAvailable(), []);
+  const mountRef = useRef<HTMLDivElement>(null);
+  const introStage = useElementumStore((s) => s.introStage);
+  const selectedElementNumber = useElementumStore(
+    (s) => s.selectedElementNumber
+  );
   const reducedMotion = useReducedMotion();
   const tabVisible = useTabVisible();
-  const detailOpen = useElementumStore((s) => s.selectedElementNumber !== null);
-  const introStage = useElementumStore((s) => s.introStage);
-  const paused = !tabVisible || detailOpen || introStage === 'hydrogen';
-  const qualityTier = useAdaptiveQuality(!paused && !reducedMotion && !isSoftwareGl);
+  const [webglOk] = useState(() => isWebGLAvailable());
+
+  const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const pausedRef = useRef(false);
+  const settledRef = useRef(introStage === 'settled');
+
+  const paused = !tabVisible || selectedElementNumber !== null;
 
   useEffect(() => {
-    if (paused) return;
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    settledRef.current = introStage === 'settled';
+  }, [introStage]);
+
+  useEffect(() => {
+    if (
+      introStage !== 'settled' ||
+      reducedMotion ||
+      typeof window === 'undefined' ||
+      !window.matchMedia?.('(pointer: fine)').matches
+    ) {
+      return;
+    }
     const onMove = (e: PointerEvent) => {
-      pointerRef.current.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      pointerRef.current.y = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      pointerTargetRef.current.x =
+        (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      pointerTargetRef.current.y =
+        -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
-  }, [paused]);
+  }, [introStage, reducedMotion]);
 
-  if (!webglOk) return null;
+  useEffect(() => {
+    if (!webglOk) return;
+    const container = mountRef.current;
+    if (!container) return;
 
-  const activeCount = qualityTier === 'balanced' ? 100 : PARTICLE_COUNT;
+    const isSoftwareGl = detectSoftwareWebGL();
+    const width = Math.max(1, window.innerWidth || 1440);
+    const height = Math.max(1, window.innerHeight || 900);
+    const dpr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        powerPreference: 'low-power',
+      });
+    } catch {
+      return;
+    }
+
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 80);
+    camera.position.set(0, 0, 14);
+
+    // Instanced subtle star particles (deep observatory field)
+    const count = isSoftwareGl ? 90 : 220;
+    const geo = new THREE.SphereGeometry(0.032, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#a8c6ff',
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const instanced = new THREE.InstancedMesh(geo, mat, count);
+    instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 32;
+      const y = (Math.random() - 0.5) * 20;
+      const z = -2 - Math.random() * 20;
+      const scale = 0.5 + Math.random() * 1.4;
+      dummy.position.set(x, y, z);
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    scene.add(instanced);
+
+    const onResize = () => {
+      const w = Math.max(1, window.innerWidth || 1440);
+      const h = Math.max(1, window.innerHeight || 900);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+
+    let rafId = 0;
+    let active = true;
+    let prevMs = performance.now();
+    let pointerX = 0;
+    let pointerY = 0;
+
+    // Render initial static frame cleanly
+    renderer.render(scene, camera);
+
+    const tick = (nowMs: number) => {
+      if (!active) return;
+      rafId = requestAnimationFrame(tick);
+
+      const dt = Math.min(Math.max((nowMs - prevMs) / 1000, 0.001), 0.05);
+      prevMs = nowMs;
+
+      if (pausedRef.current || reducedMotion) return;
+
+      pointerX += (pointerTargetRef.current.x - pointerX) * Math.min(1, dt * 3.2);
+      pointerY += (pointerTargetRef.current.y - pointerY) * Math.min(1, dt * 3.2);
+
+      instanced.rotation.y += dt * 0.012;
+      camera.position.x = settledRef.current ? pointerX * 0.35 : 0;
+      camera.position.y = settledRef.current ? pointerY * 0.24 : 0;
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    };
+
+    if (!reducedMotion) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+      geo.dispose();
+      mat.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentElement === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, [reducedMotion, webglOk]);
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none"
+      className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden bg-[#05070D]"
       aria-hidden="true"
-      data-testid="cosmic-background-canvas"
+      data-testid="cosmic-background"
     >
-      <Canvas
-        dpr={isSoftwareGl ? 1 : qualityTier === 'balanced' ? 1 : [1, 1.5]}
-        frameloop={paused || isSoftwareGl || reducedMotion ? 'demand' : 'always'}
-        camera={{ position: [0, 0, 12], fov: 50 }}
-        gl={{
-          antialias: false,
-          alpha: true,
-          powerPreference: 'low-power',
+      {/* Subtle volumetric nebula glow behind the table */}
+      <div
+        className="absolute inset-0 transition-opacity duration-700"
+        style={{
+          opacity: introStage === 'black' ? 0 : 1,
+          background:
+            'radial-gradient(ellipse 68% 54% at 50% 48%, rgba(28, 46, 86, 0.32) 0%, rgba(12, 18, 36, 0.16) 52%, transparent 82%)',
         }}
-      >
-        <StarMotes
-          pointerRef={pointerRef}
-          isSoftwareGl={isSoftwareGl}
-          reducedMotion={reducedMotion}
-          activeCount={activeCount}
-          paused={paused}
-        />
-      </Canvas>
+      />
+
+      {/* WebGL particle field */}
+      {webglOk && <div ref={mountRef} className="absolute inset-0 w-full h-full" />}
+
+      {/* Gentle lens-style edge vignette */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 82% 76% at 50% 50%, transparent 55%, rgba(3, 5, 10, 0.65) 100%)',
+        }}
+      />
     </div>
   );
 }

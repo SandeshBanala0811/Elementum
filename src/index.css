@@ -56,15 +56,123 @@
   background: rgba(255, 255, 255, 0.24);
 }
 
-/* Gentle breathing animation for settled tiles */
+/* Gentle slow breathing for settled tiles (low amplitude, opacity only) */
 @keyframes tile-breathe {
   0%,
   100% {
-    opacity: 0.94;
+    opacity: 0.965;
   }
   50% {
     opacity: 1;
   }
+}
+
+/* Tile materialization flip-in + category glow pulse */
+@keyframes tile-flip-in {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) rotateY(65deg) scale(0.84);
+  }
+  58% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(-5deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes tile-category-glow {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-sweep-pass {
+  0% {
+    transform: translate3d(-120%, -10%, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(220%, 10%, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes intro-letter-resolve {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(5px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.intro-light-sweep {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(174, 214, 255, 0.08) 32%,
+    rgba(234, 243, 255, 0.28) 50%,
+    rgba(174, 214, 255, 0.08) 68%,
+    transparent 100%
+  );
+  animation: intro-sweep-pass 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.intro-letter-resolve {
+  animation: intro-letter-resolve 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tile-slot-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile-slot-revealed {
+  animation: tile-flip-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tile-slot-revealed .element-tile-btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 22px 2px var(--tile-glow-color, rgba(174, 203, 255, 0.5)),
+    inset 0 0 14px var(--tile-glow-color, rgba(174, 203, 255, 0.35));
+  animation: tile-category-glow 520ms ease-out both;
+}
+
+.tile-slot-noble-pulse .element-tile-btn {
+  box-shadow: 0 0 26px 4px var(--tile-glow-color, rgba(176, 149, 204, 0.72)),
+    inset 0 0 18px var(--tile-glow-color, rgba(176, 149, 204, 0.45)) !important;
+}
+
+.tile-slot-settled {
+  animation: tile-breathe 9s ease-in-out var(--breathe-delay, 0ms) infinite;
 }
 
 @keyframes gold-pulse-ring {
@@ -81,31 +189,12 @@
   animation: gold-pulse-ring 2.4s ease-in-out infinite;
 }
 
-/* Light sweep animation across the periodic table at end of intro */
-@keyframes table-sweep {
-  0% {
-    transform: translateX(-120%) skewX(-18deg);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.85;
-  }
-  80% {
-    opacity: 0.65;
-  }
-  100% {
-    transform: translateX(220%) skewX(-18deg);
-    opacity: 0;
-  }
-}
-
-.animate-table-sweep {
-  animation: table-sweep 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .gold-hint-pulse,
-  .animate-table-sweep {
+  .tile-slot-settled,
+  .tile-slot-revealed,
+  .intro-letter-resolve,
+  .intro-light-sweep {
     animation: none !important;
   }
 }

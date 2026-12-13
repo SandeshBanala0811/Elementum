@@ -6,6 +6,7 @@ export interface TranslationBundle {
   tagline: string;
   skipIntro: string;
   tryGold: string;
+  periodicTableLoaded: string;
   searchPlaceholder: string;
   notMeasured: string;
   modes: Record<AppMode, string>;

@@ -88,15 +88,17 @@ export function QuizPanel({
     return () => window.clearInterval(id);
   }, [challenge]);
 
-  // Trigger milestone confetti ONLY on streak milestones (5, 10, 15, ...)
+  // Trigger milestone confetti + vortex pulse on streak milestones (3, 5, 10, 15, ...)
   useEffect(() => {
     if (
       feedback === 'correct' &&
       streak > 0 &&
-      streak % 5 === 0 &&
+      (streak === 3 || streak % 5 === 0) &&
       !reducedMotion
     ) {
-      playMilestoneChord(audioEnabled);
+      if (streak % 5 === 0) {
+        playMilestoneChord(audioEnabled);
+      }
       const canvas = confettiRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');

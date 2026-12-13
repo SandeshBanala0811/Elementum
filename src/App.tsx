@@ -1,13 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ELEMENTS } from './data/elements';
 import { validateElements } from './data/validation';
 import type { AppMode, ElementData } from './data/types';
 import { useElementumStore } from './store/useElementumStore';
+import CosmicBackgroundCanvas from './scenes/CosmicBackgroundCanvas';
+import { IntroOverlay } from './components/IntroOverlay';
 import { TopBar } from './components/TopBar';
 import { PeriodicTable } from './components/PeriodicTable';
 import { ElementDetail } from './components/ElementDetail';
-import { IntroOverlay } from './components/IntroOverlay';
 import { TrendsPanel } from './components/TrendsPanel';
 import { TimelinePanel } from './components/TimelinePanel';
 import { ComparePanel } from './components/ComparePanel';
@@ -16,10 +17,6 @@ import { AskElementumPanel } from './components/AskElementumPanel';
 import { CommandPalette } from './components/CommandPalette';
 import { AboutModal } from './components/AboutModal';
 import { SceneErrorBoundary } from './components/SceneErrorBoundary';
-
-const CosmicBackgroundCanvas = lazy(
-  () => import('./scenes/CosmicBackgroundCanvas')
-);
 
 const SHORTCUT_MODES: Record<string, AppMode> = {
   '1': 'table',
@@ -43,8 +40,17 @@ export default function App() {
   );
   const updateBestStreak = useElementumStore((s) => s.updateBestStreak);
 
-  const [materializedUpTo, setMaterializedUpTo] = useState<number>(
+  const [materializedCount, setMaterializedCount] = useState(() =>
     introStage === 'settled' ? 118 : 0
+  );
+  const [noblePulseZ, setNoblePulseZ] = useState<number | null>(null);
+
+  const handleMaterializeProgress = useCallback(
+    (count: number, nobleZ: number | null) => {
+      setMaterializedCount(count);
+      setNoblePulseZ(nobleZ);
+    },
+    []
   );
 
   // Quiz state
@@ -76,19 +82,17 @@ export default function App() {
     }
   }, []);
 
-  // Ensure table is fully materialized and pre-warm 3D Atom module only once the intro settles
+  // Pre-warm the 3D element scene once settled or materializing
   useEffect(() => {
-    if (introStage !== 'settled') return;
-    setMaterializedUpTo(118);
-    const timer = window.setTimeout(() => {
+    if (introStage === 'materializing' || introStage === 'settled') {
       void import('./scenes/Atom3DCanvas');
-    }, 150);
-    return () => window.clearTimeout(timer);
+    }
   }, [introStage]);
 
   // Global keyboard shortcuts (1-6 modes, ? about, Ctrl/Cmd+K command palette)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (introStage !== 'settled') return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen(!commandOpen);
@@ -118,15 +122,12 @@ export default function App() {
   }, [
     aboutOpen,
     commandOpen,
+    introStage,
     selectedElementNumber,
     setAboutOpen,
     setCommandOpen,
     setMode,
   ]);
-
-  const handleMaterializeProgress = useCallback((maxZ: number) => {
-    setMaterializedUpTo(maxZ);
-  }, []);
 
   const handleQuizSelect = useCallback(
     (picked: ElementData) => {
@@ -165,15 +166,16 @@ export default function App() {
       data-intro-stage={introStage}
       data-app-mode={mode}
     >
-      {/* Subtle 3D starfield background isolated with ErrorBoundary */}
+      {/* Subtle Cosmic Observatory Particle Background */}
       <SceneErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <CosmicBackgroundCanvas />
-        </Suspense>
+        <CosmicBackgroundCanvas />
       </SceneErrorBoundary>
 
       {/* Observatory film grain */}
       <div className="fixed inset-0 z-20 film-grain opacity-75" aria-hidden="true" />
+
+      {/* Opening Sequence (0.0s point -> 0.5s Hydrogen -> 1.5s tiles -> 5.0s sweep -> 6.6s settled) */}
+      <IntroOverlay onMaterializeProgress={handleMaterializeProgress} />
 
       {/* Top Navigation */}
       <TopBar />
@@ -194,7 +196,8 @@ export default function App() {
 
         {showTableGrid && (
           <PeriodicTable
-            materializedUpTo={materializedUpTo}
+            materializedCount={materializedCount}
+            noblePulseZ={noblePulseZ}
             quizOverrideSelect={mode === 'quiz' ? handleQuizSelect : undefined}
           />
         )}
@@ -213,11 +216,6 @@ export default function App() {
 
       {/* About & Keyboard Shortcuts Modal (?) */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
-
-      {/* First 10 Seconds Intro Overlay */}
-      {introStage !== 'settled' && (
-        <IntroOverlay onMaterializeProgress={handleMaterializeProgress} />
-      )}
     </div>
   );
 }

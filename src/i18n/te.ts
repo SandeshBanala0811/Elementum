@@ -6,6 +6,7 @@ export const te: TranslationBundle = {
   tagline: 'ప్రతి పరమాణువుకు ఒక కథ ఉంది.',
   skipIntro: 'దాటవేయి',
   tryGold: 'బంగారం చూడండి',
+  periodicTableLoaded: 'ఆవర్తన పట్టిక లోడ్ అయింది',
   searchPlaceholder: 'మూలకం, సంకేతం, సంఖ్య లేదా గుణం వెతకండి…',
   notMeasured: 'కొలవబడలేదు',
   modes: {

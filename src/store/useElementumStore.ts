@@ -6,10 +6,18 @@ import type {
   TrendProperty,
 } from '../data/types';
 
-export type IntroStage = 'hydrogen' | 'materializing' | 'sweep' | 'settled';
+export type IntroStage =
+  | 'black'
+  | 'hydrogen'
+  | 'materializing'
+  | 'sweep'
+  | 'settled';
 
 const STREAK_STORAGE_KEY = 'elementum_best_streak_v1';
 const INTRO_SESSION_KEY = 'elementum_intro_seen_v1';
+
+// In-memory fallback when sessionStorage is blocked in sandboxed iframes
+let memoryIntroSeen = false;
 
 function readInitialBestStreak(): number {
   if (typeof window === 'undefined') return 0;
@@ -28,19 +36,21 @@ export function shouldSkipIntroOnLoad(): boolean {
   if (params.get('autostart') === '1' || params.get('skipIntro') === '1') {
     return true;
   }
+  if (memoryIntroSeen) return true;
   try {
     return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
   } catch {
-    return false;
+    return memoryIntroSeen;
   }
 }
 
 export function markIntroSeenInSession(): void {
+  memoryIntroSeen = true;
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
   } catch {
-    // Ignore storage restriction
+    // Fallback already recorded in memoryIntroSeen
   }
 }
 
@@ -95,7 +105,7 @@ interface ElementumState {
 const skipInitial = shouldSkipIntroOnLoad();
 
 export const useElementumStore = create<ElementumState>((set, get) => ({
-  introStage: skipInitial ? 'settled' : 'hydrogen',
+  introStage: skipInitial ? 'settled' : 'black',
   introRunId: 1,
   introSkipped: skipInitial,
   mode: 'table',
@@ -131,7 +141,7 @@ export const useElementumStore = create<ElementumState>((set, get) => ({
 
   replayIntro: () => {
     set((state) => ({
-      introStage: 'hydrogen',
+      introStage: 'black',
       introRunId: state.introRunId + 1,
       introSkipped: false,
       selectedElementNumber: null,

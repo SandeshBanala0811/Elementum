@@ -36,9 +36,13 @@ export function TopBar() {
 
   const t = useTranslations(language);
 
+  const showTopBar = introStage === 'sweep' || introStage === 'settled';
+
   return (
     <header
-      className="relative z-30 border-b border-white/10 bg-[#05070D]/90 px-3 sm:px-4 lg:px-6"
+      className={`relative z-30 border-b border-white/10 bg-[#05070D]/88 px-3 sm:px-4 lg:px-6 transition-opacity duration-500 ${
+        showTopBar ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+      }`}
       aria-label="Primary navigation"
     >
       <div className="max-w-[1440px] mx-auto h-14 flex items-center justify-between gap-2 sm:gap-4">
@@ -52,7 +56,10 @@ export function TopBar() {
             }}
             className="text-left group flex items-baseline gap-3 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#F4F7FC] group-hover:text-amber-200 transition-colors">
+            <span
+              data-brand-wordmark="true"
+              className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#F4F7FC] group-hover:text-amber-200 transition-colors"
+            >
               Elementum
             </span>
             {introStage === 'settled' && (
