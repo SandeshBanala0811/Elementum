@@ -435,6 +435,9 @@ export function ElementDetail() {
             {phaseInfo.noteKey ? t.labels[phaseInfo.noteKey] : phaseInfo.note}
           </div>
         )}
+        <p className="text-[11px] text-slate-400 leading-relaxed pt-0.5 border-t border-white/8">
+          {t.labels.clusterExplanation}
+        </p>
       </div>
     </div>
   );
@@ -584,7 +587,20 @@ export function ElementDetail() {
               )}
             </div>
 
-            <div className="relative z-10 p-4 mt-auto max-w-[600px] w-full mx-auto">
+            <div className="relative z-10 p-4 mt-auto max-w-[600px] w-full mx-auto space-y-2">
+              <div className="pointer-events-none inline-flex items-center gap-2 text-[11px] text-slate-300 bg-[#05070D]/80 px-2.5 py-1 rounded border border-white/10">
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: palette.accent }}
+                  aria-hidden="true"
+                />
+                <span>
+                  {t.labels.clusterPreviewLabel} ·{' '}
+                  <span style={{ color: palette.accent }}>
+                    {t.phases[phaseInfo.phase]}
+                  </span>
+                </span>
+              </div>
               {atomControlsDock}
             </div>
           </main>
@@ -625,6 +641,16 @@ export function ElementDetail() {
                 />
               </Suspense>
             </SceneErrorBoundary>
+            <div className="absolute bottom-2 left-3 z-10 pointer-events-none inline-flex items-center gap-1.5 text-[10px] text-slate-300 bg-[#05070D]/80 px-2 py-0.5 rounded border border-white/10">
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: palette.accent }}
+                aria-hidden="true"
+              />
+              <span>
+                {t.labels.clusterPreviewLabel} · {t.phases[phaseInfo.phase]}
+              </span>
+            </div>
           </div>
 
           <motion.div

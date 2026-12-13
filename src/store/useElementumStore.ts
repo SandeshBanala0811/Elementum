@@ -46,6 +46,7 @@ export function markIntroSeenInSession(): void {
 
 interface ElementumState {
   introStage: IntroStage;
+  introRunId: number;
   introSkipped: boolean;
   mode: AppMode;
   selectedElementNumber: number | null;
@@ -95,6 +96,7 @@ const skipInitial = shouldSkipIntroOnLoad();
 
 export const useElementumStore = create<ElementumState>((set, get) => ({
   introStage: skipInitial ? 'settled' : 'hydrogen',
+  introRunId: 1,
   introSkipped: skipInitial,
   mode: 'table',
   selectedElementNumber: null,
@@ -128,13 +130,14 @@ export const useElementumStore = create<ElementumState>((set, get) => ({
   },
 
   replayIntro: () => {
-    set({
+    set((state) => ({
       introStage: 'hydrogen',
+      introRunId: state.introRunId + 1,
       introSkipped: false,
       selectedElementNumber: null,
       mode: 'table',
       showTryGoldHint: true,
-    });
+    }));
   },
 
   setMode: (mode) =>

@@ -135,6 +135,9 @@ export const en: TranslationBundle = {
     dataSourcesTitle: 'Data Sources',
     dataSourcesBody:
       'IUPAC CIAAW standard atomic weights · NIST Atomic Spectra & Chemistry WebBook · CRC Handbook of Chemistry and Physics · Royal Society of Chemistry.',
+    clusterPreviewLabel: '64-atom thermal cluster',
+    clusterExplanation:
+      'The 64-atom cluster on the left models bulk matter—forming a cubic solid lattice below melting, flowing as a liquid, and dispersing as gas.',
   },
   elementNames: Object.fromEntries(ELEMENTS.map((e) => [e.atomicNumber, e.name])),
 };

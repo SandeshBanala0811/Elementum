@@ -105,6 +105,8 @@ export interface TranslationBundle {
     shortcutHelp: string;
     dataSourcesTitle: string;
     dataSourcesBody: string;
+    clusterPreviewLabel: string;
+    clusterExplanation: string;
   };
   elementNames: Record<number, string>;
 }

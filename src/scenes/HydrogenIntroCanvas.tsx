@@ -15,7 +15,7 @@ function HydrogenAtomScene({
   paused: boolean;
 }) {
   const groupRef = useRef<THREE.Group>(null);
-  const electronRef = useRef<THREE.Mesh>(null);
+  const electronRef = useRef<THREE.Group>(null);
   const cloudRef = useRef<THREE.InstancedMesh>(null);
   const elapsedRef = useRef(0);
   const { camera, invalidate } = useThree();
@@ -56,7 +56,8 @@ function HydrogenAtomScene({
 
   useFrame((_, delta) => {
     if (paused) return;
-    elapsedRef.current += Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.05);
+    elapsedRef.current += dt;
     const t = elapsedRef.current;
     if (electronRef.current) {
       const angle = t * 3.2;
@@ -67,80 +68,87 @@ function HydrogenAtomScene({
       );
     }
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.36;
+      groupRef.current.rotation.y += dt * 0.36;
       groupRef.current.rotation.z = 0.24;
     }
     const targetZ = pullingBack ? 14.5 : 5.2;
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetZ, 2.5, delta);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetZ, 2.5, dt);
   });
 
   useEffect(() => {
     if (!isSoftwareGl || paused) return;
-    const id = window.setInterval(() => invalidate(), 100);
+    const id = window.setInterval(() => invalidate(), 50);
     return () => window.clearInterval(id);
   }, [isSoftwareGl, paused, invalidate]);
 
   return (
-    <>
-      <ambientLight intensity={0.42} />
-      <pointLight position={[4, 4, 5]} intensity={2.4} color="#9ad9ea" />
-      <pointLight position={[-4, -3, -4]} intensity={1.15} color="#e2b857" />
+    <group ref={groupRef}>
+      {/* Proton core */}
+      <mesh>
+        <sphereGeometry args={[0.31, 32, 32]} />
+        <meshBasicMaterial color="#9BE3F4" />
+      </mesh>
 
-      <group ref={groupRef}>
-        {/* Proton core */}
+      {/* Inner core rim glow */}
+      <mesh>
+        <sphereGeometry args={[0.42, 24, 24]} />
+        <meshBasicMaterial
+          color="#6CB8CC"
+          transparent
+          opacity={0.34}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Outer aura halo */}
+      <mesh>
+        <sphereGeometry args={[0.72, 24, 24]} />
+        <meshBasicMaterial
+          color="#6CB8CC"
+          transparent
+          opacity={0.14}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* 1s Orbital ring */}
+      <mesh rotation={[Math.PI / 2 - 0.26, 0, 0]}>
+        <torusGeometry args={[2.05, 0.012, 12, 96]} />
+        <meshBasicMaterial color="#8bd4e6" transparent opacity={0.42} />
+      </mesh>
+
+      {/* Single 1s electron + glow */}
+      <group ref={electronRef} position={[2.05, 0, 0]}>
         <mesh>
-          <sphereGeometry args={[0.31, 32, 32]} />
-          <meshStandardMaterial
-            color="#6CB8CC"
-            emissive="#4da6bd"
-            emissiveIntensity={1.7}
-            roughness={0.2}
-            metalness={0.35}
-          />
-        </mesh>
-
-        {/* Inner aura halo */}
-        <mesh>
-          <sphereGeometry args={[0.62, 24, 24]} />
-          <meshBasicMaterial
-            color="#6CB8CC"
-            transparent
-            opacity={0.18}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </mesh>
-
-        {/* 1s Orbital ring */}
-        <mesh rotation={[Math.PI / 2 - 0.26, 0, 0]}>
-          <torusGeometry args={[2.05, 0.012, 12, 96]} />
-          <meshBasicMaterial color="#8bd4e6" transparent opacity={0.38} />
-        </mesh>
-
-        {/* Single 1s electron */}
-        <mesh ref={electronRef} position={[2.05, 0, 0]}>
           <sphereGeometry args={[0.092, 20, 20]} />
-          <meshStandardMaterial
-            color="#F4F8FC"
-            emissive="#8bd4e6"
-            emissiveIntensity={2.3}
-            roughness={0.15}
-          />
+          <meshBasicMaterial color="#F4F8FC" />
         </mesh>
-
-        {/* Luminous 1s probability cloud */}
-        <instancedMesh ref={cloudRef} args={[undefined, undefined, CLOUD_COUNT]} frustumCulled={false}>
-          <sphereGeometry args={[1, 6, 6]} />
+        <mesh>
+          <sphereGeometry args={[0.2, 16, 16]} />
           <meshBasicMaterial
-            color="#7ECFE2"
+            color="#8bd4e6"
             transparent
-            opacity={0.28}
+            opacity={0.32}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
-        </instancedMesh>
+        </mesh>
       </group>
-    </>
+
+      {/* Luminous 1s probability cloud */}
+      <instancedMesh ref={cloudRef} args={[undefined, undefined, CLOUD_COUNT]} frustumCulled={false}>
+        <sphereGeometry args={[1, 6, 6]} />
+        <meshBasicMaterial
+          color="#7ECFE2"
+          transparent
+          opacity={0.28}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </instancedMesh>
+    </group>
   );
 }
 

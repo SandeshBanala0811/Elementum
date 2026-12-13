@@ -76,13 +76,15 @@ export default function App() {
     }
   }, []);
 
-  // Pre-warm the 3D Atom module during intro/idle so first element click renders with zero delay
+  // Ensure table is fully materialized and pre-warm 3D Atom module only once the intro settles
   useEffect(() => {
+    if (introStage !== 'settled') return;
+    setMaterializedUpTo(118);
     const timer = window.setTimeout(() => {
       void import('./scenes/Atom3DCanvas');
-    }, 800);
+    }, 150);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [introStage]);
 
   // Global keyboard shortcuts (1-6 modes, ? about, Ctrl/Cmd+K command palette)
   useEffect(() => {
@@ -213,7 +215,9 @@ export default function App() {
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       {/* First 10 Seconds Intro Overlay */}
-      <IntroOverlay onMaterializeProgress={handleMaterializeProgress} />
+      {introStage !== 'settled' && (
+        <IntroOverlay onMaterializeProgress={handleMaterializeProgress} />
+      )}
     </div>
   );
 }

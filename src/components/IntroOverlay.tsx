@@ -1,12 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useElementumStore } from '../store/useElementumStore';
 import { useTranslations } from '../i18n';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { playIntroSwell } from '../utils/audio';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
-
-const HydrogenIntroCanvas = lazy(() => import('../scenes/HydrogenIntroCanvas'));
+import HydrogenIntroCanvas from '../scenes/HydrogenIntroCanvas';
 
 interface IntroOverlayProps {
   onMaterializeProgress: (maxZ: number) => void;
@@ -17,22 +16,23 @@ const WORDMARK_LETTERS = ['E', 'l', 'e', 'm', 'e', 'n', 't', 'u', 'm'];
 
 export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
   const introStage = useElementumStore((s) => s.introStage);
+  const introRunId = useElementumStore((s) => s.introRunId);
   const setIntroStage = useElementumStore((s) => s.setIntroStage);
   const skipIntro = useElementumStore((s) => s.skipIntro);
-  const audioEnabled = useElementumStore((s) => s.audioEnabled);
   const language = useElementumStore((s) => s.language);
   const t = useTranslations(language);
   const reducedMotion = useReducedMotion();
 
   const [pointVisible, setPointVisible] = useState(false);
   const [hydrogenVisible, setHydrogenVisible] = useState(false);
+  const [hydrogenDone, setHydrogenDone] = useState(false);
   const [pullingBack, setPullingBack] = useState(false);
   const [counter, setCounter] = useState(1);
   const [noblePulse, setNoblePulse] = useState(false);
   const [showWordmark, setShowWordmark] = useState(false);
 
   useEffect(() => {
-    if (introStage === 'settled') {
+    if (useElementumStore.getState().introStage === 'settled') {
       onMaterializeProgress(118);
       return;
     }
@@ -48,17 +48,20 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
 
     setPointVisible(false);
     setHydrogenVisible(false);
+    setHydrogenDone(false);
     setPullingBack(false);
     setCounter(1);
     setNoblePulse(false);
     setShowWordmark(false);
     onMaterializeProgress(0);
 
-    playIntroSwell(audioEnabled);
+    playIntroSwell(useElementumStore.getState().audioEnabled);
 
     const startTime = performance.now();
     let rafId = 0;
     let lastNoble = 0;
+    let lastReportedZ = 0;
+    let nobleTimer = 0;
 
     const tPoint = window.setTimeout(() => setPointVisible(true), 40);
     const tHydrogen = window.setTimeout(() => setHydrogenVisible(true), 480);
@@ -66,6 +69,9 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
       setPullingBack(true);
       setIntroStage('materializing');
     }, 1500);
+    const tHydrogenUnmount = window.setTimeout(() => {
+      setHydrogenDone(true);
+    }, 2350);
 
     const tSweep = window.setTimeout(() => {
       setShowWordmark(true);
@@ -85,15 +91,20 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
         // Musical period-paced easing from 001 -> 118
         const eased = Math.pow(progress, 0.76);
         const currentZ = Math.max(1, Math.min(118, Math.round(1 + eased * 117)));
-        setCounter(currentZ);
-        onMaterializeProgress(currentZ);
 
-        // Trigger brief pulse when crossing a Noble Gas milestone
-        for (const ng of NOBLE_GASES) {
-          if (currentZ >= ng && lastNoble < ng) {
-            lastNoble = ng;
-            setNoblePulse(true);
-            window.setTimeout(() => setNoblePulse(false), 180);
+        if (currentZ !== lastReportedZ) {
+          lastReportedZ = currentZ;
+          setCounter(currentZ);
+          onMaterializeProgress(currentZ);
+
+          // Trigger brief pulse when crossing a Noble Gas milestone
+          for (const ng of NOBLE_GASES) {
+            if (currentZ >= ng && lastNoble < ng) {
+              lastNoble = ng;
+              setNoblePulse(true);
+              window.clearTimeout(nobleTimer);
+              nobleTimer = window.setTimeout(() => setNoblePulse(false), 180);
+            }
           }
         }
       }
@@ -105,13 +116,15 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearTimeout(nobleTimer);
       window.clearTimeout(tPoint);
       window.clearTimeout(tHydrogen);
       window.clearTimeout(tMaterialize);
+      window.clearTimeout(tHydrogenUnmount);
       window.clearTimeout(tSweep);
       window.clearTimeout(tSettle);
     };
-  }, [introStage === 'hydrogen', reducedMotion]);
+  }, [introRunId, reducedMotion, onMaterializeProgress, setIntroStage]);
 
   if (introStage === 'settled') return null;
 
@@ -120,7 +133,7 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
       className="fixed inset-0 z-40 pointer-events-none flex flex-col items-center justify-center"
       data-testid="intro-overlay"
     >
-      {/* Pure black backdrop during 0.0s -> 1.6s, then dissolves into soft volumetric depth */}
+      {/* Pure black backdrop during 0.0s -> 1.5s, then dissolves into soft volumetric depth */}
       <motion.div
         className="absolute inset-0 bg-[#05070D]"
         initial={{ opacity: 1 }}
@@ -154,13 +167,13 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
         )}
       </AnimatePresence>
 
-      {/* 0.5s -> 2.3s 3D Hydrogen Atom */}
-      {hydrogenVisible && !showWordmark && !reducedMotion && (
+      {/* Pre-mounted 3D Hydrogen Atom (warms up during 0.0-0.48s, fades in smoothly, pulls back at 1.5s) */}
+      {!hydrogenDone && !showWordmark && !reducedMotion && (
         <motion.div
           className="absolute inset-0 z-10"
           initial={{ opacity: 0 }}
-          animate={{ opacity: pullingBack ? 0 : 1 }}
-          transition={{ duration: pullingBack ? 0.75 : 0.5 }}
+          animate={{ opacity: hydrogenVisible && !pullingBack ? 1 : 0 }}
+          transition={{ duration: pullingBack ? 0.75 : 0.45 }}
         >
           <SceneErrorBoundary
             fallback={
@@ -169,15 +182,13 @@ export function IntroOverlay({ onMaterializeProgress }: IntroOverlayProps) {
               </div>
             }
           >
-            <Suspense fallback={null}>
-              <HydrogenIntroCanvas pullingBack={pullingBack} />
-            </Suspense>
+            <HydrogenIntroCanvas pullingBack={pullingBack} />
           </SceneErrorBoundary>
-          {!pullingBack && (
+          {hydrogenVisible && !pullingBack && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.4 }}
+              transition={{ delay: 0.15, duration: 0.4 }}
               className="absolute bottom-24 left-1/2 -translate-x-1/2 text-center"
             >
               <span className="font-mono-tabular text-xs tracking-widest text-cyan-200/85 uppercase">

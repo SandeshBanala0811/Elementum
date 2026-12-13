@@ -105,7 +105,8 @@ export default function CosmicBackgroundCanvas() {
   const reducedMotion = useReducedMotion();
   const tabVisible = useTabVisible();
   const detailOpen = useElementumStore((s) => s.selectedElementNumber !== null);
-  const paused = !tabVisible || detailOpen;
+  const introStage = useElementumStore((s) => s.introStage);
+  const paused = !tabVisible || detailOpen || introStage === 'hydrogen';
   const qualityTier = useAdaptiveQuality(!paused && !reducedMotion && !isSoftwareGl);
 
   useEffect(() => {
