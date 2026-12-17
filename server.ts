@@ -1,3 +1,4 @@
+import { registerGuide } from './guide.ts';
 import express, { type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
@@ -11,7 +12,9 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '64kb' }));
+  if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+  app.use(express.json({ limit: '24kb' }));
+  registerGuide(app);
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });

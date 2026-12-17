@@ -4,26 +4,6 @@ import { ELEMENTS, ELEMENT_BY_NUMBER } from '../data/elements';
 import { useTranslations } from '../i18n';
 import { useElementumStore } from '../store/useElementumStore';
 
-let enginePromise: Promise<import('@mlc-ai/web-llm').MLCEngine> | undefined;
-
-async function getEngine(report: (text: string) => void) {
-  if (!('gpu' in navigator)) throw new Error('This device needs a WebGPU browser for local AI.');
-  if (!enginePromise) {
-    if (!window.confirm('Download the local AI model? Allow about 1 GB of data and storage. Questions stay on this device.')) return;
-    enginePromise = import('@mlc-ai/web-llm').then(({ CreateMLCEngine }) =>
-      CreateMLCEngine('Qwen2.5-1.5B-Instruct-q4f16_1-MLC', {
-        initProgressCallback: progress => report(progress.text),
-      })
-    ).catch(() => {
-      enginePromise = undefined;
-      throw new Error('Model loading failed. Check WebGPU, GPU memory and your connection.');
-    });
-  }
-  return enginePromise;
-}
-
-const SYSTEM_INSTRUCTION = `You are Elementum, a friendly, precise science guide inside an interactive periodic table. You receive the selected element's data as context; ground your answer in it first, then add general knowledge. Keep answers to 3 sentences or fewer unless asked for more. Explain like a great teacher: one clear idea, one vivid comparison, and no jargon without a quick definition. Reply in the user's language (English, Hindi or Telugu). If the question is unrelated to science, steer back gently in one sentence. Never invent numbers; if a value is unknown, say so. For radioactive, toxic or reactive elements, give factual information and a short safety note, never instructions for dangerous experiments. No emoji and no filler like 'Great question!'. End with one optional follow-up question under 12 words.`;
-
 interface ChatMessage {
   role: 'user' | 'model';
   text: string;
@@ -37,7 +17,6 @@ export function AskElementumPanel() {
 
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [progress, setProgress] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -85,32 +64,21 @@ export function AskElementumPanel() {
 
     setError(null);
     setLoading(true);
-    setProgress('');
     try {
-      const engine = await getEngine(setProgress);
-      if (!engine) return;
-      setProgress('');
-      const lang = language === 'hi' ? 'Hindi' : language === 'te' ? 'Telugu' : 'English';
-      const context = JSON.stringify(selectedContext)?.slice(0, 1400);
-      const result = await engine.chat.completions.create({
-        messages: [
-          { role: 'system', content: SYSTEM_INSTRUCTION + ' Reply in ' + lang + '. Element: ' + context },
-          ...messages.slice(-4).map(m => ({
-            role: m.role === 'model' ? 'assistant' as const : 'user' as const,
-            content: m.text.slice(0, 300),
-          })),
-          { role: 'user', content: q },
-        ],
-        max_tokens: 220,
-        temperature: 0.3,
-        stream: false,
+      const response = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, language, element: selectedContext?.atomicNumber, history: messages.slice(-4) }),
+        signal: AbortSignal.timeout(100000),
       });
-      const answer = result.choices[0]?.message.content?.trim();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Science guide unavailable. Please retry shortly.');
+      const answer = data.answer;
       if (!answer) throw new Error('No answer. Try a shorter question.');
       setMessages(prev => [...prev, { role: 'user', text: q }, { role: 'model', text: answer }]);
       setInput('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Local model unavailable.');
+      setError(err instanceof Error ? err.message : 'Science guide unavailable.');
     } finally {
       setLoading(false);
     }
@@ -218,7 +186,7 @@ export function AskElementumPanel() {
           {loading && (
             <div className="flex justify-start">
               <div className="rounded-xl px-4 py-3 text-xs text-slate-300 bg-white/[0.04] border border-white/10 animate-pulse">
-                {progress || t.labels.askThinking}
+                {t.labels.askThinking}
               </div>
             </div>
           )}
@@ -234,6 +202,7 @@ export function AskElementumPanel() {
         </div>
 
         {/* Input Form */}
+        <p className="text-xs text-slate-400 px-3 py-2">MiniLM finds answers in the periodic table and a curated chemistry guide. Explanations are mainly in English. Leave out personal details.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -262,3 +231,5 @@ export function AskElementumPanel() {
     </section>
   );
 }
+
+
