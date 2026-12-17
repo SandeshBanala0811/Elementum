@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: elementum-cloud
+    runtime: node
+    plan: free
+    buildCommand: bun install && bun run build
+    startCommand: bun run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_API_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+
