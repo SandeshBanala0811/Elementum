@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "vite build",
+    "build": "node prepare-model.mjs && vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -21,6 +21,7 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "onnxruntime-node": "1.22.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "three": "^0.187.0",
@@ -39,5 +40,4 @@
     "@types/express": "^4.17.21"
   }
 }
-
 

@@ -8,24 +8,19 @@ const http = globalThis.fetch;
 const server = app.listen(0,'127.0.0.1',async()=>{
  try {
  const ask = (question='What is gold?') => http('http://127.0.0.1:'+server.address().port+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,element:79,language:'te'})});
- delete process.env.AI_API_KEY;
- assert.equal((await ask()).status,503);
+ for (const [q,match] of [
+ ['Why is gold yellow?',/blue/],['Why is mercury liquid at room temperature?',/−39/],
+ ["Why don't noble gases react?",/filled/],['How are elements heavier than iron formed?',/neutron/],
+ ['What is the symbol for gold?',/Au/],['What is the atomic number of carbon?',/6$/],
+ ['Who discovered hydrogen?',/Cavendish/],['Where do we encounter oxygen in everyday life?',/Oxygen/],
+ ['Explain hydrogen bonding',/attraction/]]) {
+ const reply=(await (await ask(q)).json()).answer;
+ console.log(q,reply?.slice(0,55));
+ assert.match(reply,match);
+ }
  assert.equal((await ask('')).status,400);
- process.env.AI_API_KEY='fake-secret';
- process.env.AI_API_URL='https://test.hf.space/ask';
- globalThis.fetch=async (url,opts)=>{
- assert.equal(opts.headers.Authorization,'Bearer fake-secret');
- assert.match(opts.body,/Gold/i);
- assert.match(opts.body,/Telugu/);
- return Response.json({answer:'Au'});
- };
- assert.deepEqual(await (await ask()).json(),{answer:'Au'});
- globalThis.fetch=async()=>new Response('fake-secret',{status:401});
- const err=await ask();
- assert.equal(err.status,502);
- assert.ok(!(await err.text()).includes('fake-secret'));
- for(let i=0;i<8;i++) await ask();
+ await ask();
  assert.equal((await ask()).status,429);
- console.log('All route checks passed');
+ console.log('All checks passed',process.memoryUsage().rss);
  } finally {server.close();}
 });

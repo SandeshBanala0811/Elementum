@@ -202,7 +202,7 @@ export function AskElementumPanel() {
         </div>
 
         {/* Input Form */}
-        <p className="text-xs text-slate-400 px-3 py-2">Cloud AI receives your question, selected element and last four messages. Leave out personal details. Check important facts.</p>
+        <p className="text-xs text-slate-400 px-3 py-2">MiniLM finds answers in the periodic table and a curated chemistry guide. Explanations are mainly in English. Leave out personal details.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -231,4 +231,5 @@ export function AskElementumPanel() {
     </section>
   );
 }
+
 
